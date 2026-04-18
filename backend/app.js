@@ -11,6 +11,10 @@ require('dotenv').config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Initialize Database
+const initializeDatabase = require('./config/init-db');
+initializeDatabase();
+
 // Middleware
 app.use(cors());
 app.use(express.json());

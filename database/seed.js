@@ -1,59 +1,46 @@
 // ============================================
-// E-LONDRI - SQLite Database Seeder
-// Creates tables and inserts seed data
+// E-LONDRI - Hybrid Database Seeder
+// Supports SQLite and Postgres (Vercel)
 // Usage: node database/seed.js
 // ============================================
 
-const sqlite3 = require('sqlite3').verbose();
+const db = require('../backend/config/db');
 const bcrypt = require('bcryptjs');
-const path = require('path');
-const fs = require('fs');
-
-const dbPath = path.join(__dirname, 'laundry.db');
-
-// Delete existing DB if you want a fresh start (optional)
-// if (fs.existsSync(dbPath)) fs.unlinkSync(dbPath);
-
-const db = new sqlite3.Database(dbPath);
-
-async function run(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function(err) {
-      if (err) reject(err);
-      else resolve(this);
-    });
-  });
-}
 
 async function seed() {
-  console.log('🧺 E-Londri SQLite Seeder');
+  console.log('🧺 E-Londri Database Seeder');
   console.log('==========================\n');
 
   try {
     // 1. Create Tables
     console.log('📋 Creating tables...');
     
-    await run('DROP TABLE IF EXISTS orders');
-    await run('DROP TABLE IF EXISTS services');
-    await run('DROP TABLE IF EXISTS users');
+    // Postgres compatible drop
+    await db.query('DROP TABLE IF EXISTS orders');
+    await db.query('DROP TABLE IF EXISTS services');
+    await db.query('DROP TABLE IF EXISTS users');
 
-    await run(`
+    // Use SERIAL for Postgres if available, otherwise fallback to SQLite AUTOINCREMENT
+    const isPostgres = !!process.env.POSTGRES_URL;
+    const pkType = isPostgres ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+
+    await db.query(`
       CREATE TABLE users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id ${pkType},
         name TEXT NOT NULL,
         email TEXT UNIQUE NOT NULL,
         password TEXT NOT NULL,
         phone TEXT,
         role TEXT DEFAULT 'user',
         address TEXT,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
 
-    await run(`
+    await db.query(`
       CREATE TABLE services (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id ${pkType},
         partner_id INTEGER NOT NULL,
         name TEXT NOT NULL,
         description TEXT,
@@ -62,15 +49,15 @@ async function seed() {
         estimated_days INTEGER DEFAULT 3,
         image_url TEXT,
         is_active INTEGER DEFAULT 1,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (partner_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
 
-    await run(`
+    await db.query(`
       CREATE TABLE orders (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id ${pkType},
         user_id INTEGER NOT NULL,
         service_id INTEGER NOT NULL,
         weight_kg REAL NOT NULL,
@@ -78,8 +65,8 @@ async function seed() {
         status TEXT DEFAULT 'pending',
         notes TEXT,
         pickup_address TEXT,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
         FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE CASCADE
       )
@@ -105,7 +92,7 @@ async function seed() {
     ];
 
     for (const u of users) {
-      await run('INSERT INTO users (name, email, password, phone, role, address) VALUES (?,?,?,?,?,?)', u);
+      await db.query('INSERT INTO users (name, email, password, phone, role, address) VALUES (?,?,?,?,?,?)', u);
     }
 
     // 4. Insert Services
@@ -119,25 +106,26 @@ async function seed() {
     ];
 
     for (const s of services) {
-      await run('INSERT INTO services (partner_id, name, description, price_per_kg, category, estimated_days) VALUES (?,?,?,?,?,?)', s);
+      await db.query('INSERT INTO services (partner_id, name, description, price_per_kg, category, estimated_days) VALUES (?,?,?,?,?,?)', s);
     }
 
     // 5. Insert Orders
     console.log('📦 Inserting sample orders...');
-    await run('INSERT INTO orders (user_id, service_id, weight_kg, total_price, status, notes, pickup_address) VALUES (?,?,?,?,?,?,?)', 
+    await db.query('INSERT INTO orders (user_id, service_id, weight_kg, total_price, status, notes, pickup_address) VALUES (?,?,?,?,?,?,?)', 
       [5, 1, 5.0, 35000, 'washing', 'Pisahkan baju putih', 'Jl. Kebon Jeruk No. 5']);
 
-    console.log('\n🎉 SQLite Seeding Successful!');
-    console.log('🚀 File: database/laundry.db has been created.');
+    console.log('\n🎉 Seeding Successful!');
+    if (!isPostgres) console.log('🚀 File: database/laundry.db has been updated.');
     console.log('\nAkun Login:');
     console.log('- Admin: admin@elondri.com (admin123)');
     console.log('- User: budi@email.com (user123)');
 
+    process.exit(0);
   } catch (err) {
     console.error('❌ Seeding Failed:', err.message);
-  } finally {
-    db.close();
+    process.exit(1);
   }
 }
 
 seed();
+
