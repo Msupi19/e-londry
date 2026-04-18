@@ -1,0 +1,18 @@
+{
+  "name": "E-Londri Premium Laundry",
+  "short_name": "E-Londri",
+  "description": "Platform marketplace laundry premium terbaik.",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#FF5A36",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3063/3063822.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
